@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Berlin 1941 — Open City</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#18140f">
+<link rel="stylesheet" href="./mobile.css">
+  <style>
+    html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Georgia,"Times New Roman",serif}
+    #hud{position:fixed;left:12px;top:10px;color:#f3ead8;z-index:10;text-shadow:0 2px 6px #000;font-size:14px;line-height:1.45;pointer-events:none}
+    #hud b{color:#fff0b8}
+    #cross{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;z-index:10;pointer-events:none}
+    #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,245,220,.9);box-shadow:0 0 3px #000}
+    #cross:before{left:4px;top:0;width:2px;height:10px}#cross:after{left:0;top:4px;width:10px;height:2px}
+    #msg{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);color:#fff6d8;background:rgba(20,16,12,.55);padding:10px 16px;border:1px solid rgba(255,230,170,.25);border-radius:4px;font-size:16px;z-index:10;pointer-events:none;opacity:0;transition:opacity .25s;max-width:70vw;text-align:center}
+    #msg.show{opacity:1}
+    #minimap{position:fixed;right:14px;bottom:14px;width:220px;height:220px;border:2px solid rgba(255,235,180,.5);background:rgba(20,20,18,.55);z-index:10}
+    #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(30,25,18,.55),rgba(5,5,5,.90));color:#f4e8c8;z-index:30}
+    #menu.hidden{display:none}
+    #panel{max-width:760px;padding:26px 32px;border:1px solid rgba(255,220,140,.3);background:rgba(18,14,10,.82);box-shadow:0 10px 50px rgba(0,0,0,.7);text-align:center}
+    #panel h1{margin:0 0 6px;font-size:42px;letter-spacing:2px;color:#ffe7a0;text-shadow:0 2px 10px #000}
+    #panel .sub{margin:0 0 16px;color:#d8c8a4;font-size:13px;letter-spacing:1px}
+    #panel p{margin:8px 0;line-height:1.5;font-size:13px}
+    #panel .k{display:inline-block;min-width:26px;padding:1px 6px;border:1px solid #a89a70;border-radius:3px;background:#2a2418;color:#fff;font-size:12px}
+    .menuBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0 18px}
+    .btn{padding:10px 20px;background:#3a2e22;color:#f4e8c8;border:1px solid #a89a70;font-family:inherit;font-size:15px;letter-spacing:1px;cursor:pointer;min-width:155px}
+    .btn:hover{background:#5a4430;color:#fff}
+    .btn.primary{background:#6b2a1e;border-color:#d8b06a;font-size:17px}
+    .btn.primary:hover{background:#8a3526}
+    .menuRow{display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0;font-size:14px}
+    .menuRow label{min-width:190px;text-align:right;color:#ffe7a0;letter-spacing:1px}
+    .menuRow input[type=range]{width:220px;accent-color:#d8b06a;cursor:pointer}
+    .menuRow select{background:#2a2418;color:#f4e8c8;border:1px solid #a89a70;padding:5px 10px;font-family:inherit}
+    #volVal{display:inline-block;min-width:40px;text-align:left;color:#fff}
+    #menuBtn{position:fixed;right:14px;top:12px;z-index:12;background:rgba(20,16,12,.7);color:#f4e8c8;border:1px solid rgba(255,220,140,.45);padding:5px 12px;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer}
+    #menuBtn:hover{background:rgba(90,60,35,.85)}
+    #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.35) 100%)}
+  </style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="cross"></div>
+<div id="msg"></div>
+<div id="vignette"></div>
+<button id="menuBtn">MENU</button>
+<canvas id="minimap" width="220" height="220"></canvas>
+<div id="menu"><div id="panel">
+  <h1>BERLIN 1941</h1>
+  <p class="sub">OPEN CITY · HISTORICAL FICTION</p>
+  <p><b style="color:#ffb0a0">Historical fiction prototype.</b> An open-world anti-Nazi shooter set in a stylized 1941 Berlin. Fight the Nazi regime, free captives, and reach the Brandenburg Gate.</p>
+  <p id="bootStatus" role="status">Loading Berlin…</p>
+  <div class="menuBtns">
+    <button id="btnResume" disabled class="btn primary">ENTER BERLIN</button>
+    <button id="btnNew" class="btn">NEW GAME</button>
+    <button id="btnRestart" class="btn">RESTART</button>
+  </div>
+  <div class="menuRow"><label for="musicVol">MUSIC VOLUME</label><input id="musicVol" type="range" min="0" max="100" value="35"><span id="volVal">35%</span></div>
+  <div class="menuRow"><label for="qualitySel">GRAPHICS QUALITY</label><select id="qualitySel"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></div>
+  <p class="touchHint">Rotate your phone to landscape for the best experience. Left stick to move; swipe right side to aim; use the on-screen action buttons.</p>
+  <p class="desktopHint"><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> move · mouse aim/attack · <span class="k">E</span> enter/exit car · <span class="k">F</span>/<span class="k">Enter</span> melee/use · <span class="k">R</span> reload · <span class="k">1-8</span> weapons · <span class="k">V</span> camera · <span class="k">M</span> music · <span class="k">Esc</span> menu</p>
+  <p>Weapons: <b>1</b> Hands · <b>2</b> Knife · <b>3</b> Crowbar · <b>4</b> Pickaxe · <b>5</b> Pistol · <b>6</b> Rifle · <b>7</b> Rocket · <b>8</b> Gatling</p>
+</div></div>
+<div id="mobileControls"><div id="aimZone" aria-label="Swipe to look"></div><div id="stick" aria-label="Movement joystick"><div id="knob"></div></div><div id="touchActions"><button data-action="fire">FIRE</button><button data-action="KeyF">USE</button><button data-action="KeyE">CAR</button><button data-action="KeyR">RELOAD</button><button data-action="KeyV">VIEW</button><button data-action="sprint">RUN</button><select id="mobileWeapon" aria-label="Weapon"><option value="1">Hands</option><option value="2">Knife</option><option value="3">Crowbar</option><option value="4">Pickaxe</option><option value="5">Pistol</option><option value="6" selected>Rifle</option><option value="7">Rocket</option><option value="8">Gatling</option></select></div></div>
+<script>
+window.addEventListener('error',e=>{const b=document.getElementById('bootStatus');if(b && document.getElementById('btnResume').disabled) b.textContent='Could not start the game: '+(e.message||'resource unavailable')+'. Try a supported browser.';});
+window.addEventListener('unhandledrejection',e=>{if(document.getElementById('btnResume').disabled)document.getElementById('bootStatus').textContent='Could not start: '+String(e.reason);});
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
