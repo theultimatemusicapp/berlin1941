@@ -78,6 +78,6 @@
 window.addEventListener('error',e=>{const b=document.getElementById('bootStatus');if(b && document.getElementById('btnResume').disabled) b.textContent='Could not start the game: '+(e.message||'resource unavailable')+'. Try a supported browser.';});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('btnResume').disabled)document.getElementById('bootStatus').textContent='Could not start: '+String(e.reason);});
 </script>
-<script type="module" src="./game.js"></script>
+<script type="module" src="./game.js?v=7"></script>
 </body>
 </html>

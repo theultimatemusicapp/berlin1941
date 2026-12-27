@@ -1,7 +1,7 @@
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import * as SkeletonUtils from './SkeletonUtils.js';
-import { buildCity } from './city.js?v=2';
+import { buildCity } from './city.js?v=7';
 import { buildLandmarks } from './buildings.js?v=2';
 import { setupBossesAndQuests } from './bosses_quests.js?v=2';
 import { installControls } from './controls.js';
@@ -18,7 +18,7 @@ import { buildRenderSectors } from './render-v51.js';
 import { createShops } from './shops-v6.js';
 import { createTrams } from './trams-v6.js';
 import { createMetro } from './metro-v7.js';
-import { createFacadeBatcher } from './static-batches.js';
+import { createFacadeBatcher } from './static-batches.js?v=7';
 const mobile=matchMedia('(pointer:coarse)').matches;
 const storage={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},remove(k){try{localStorage.removeItem(k)}catch{}}};
 
