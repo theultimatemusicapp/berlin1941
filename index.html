@@ -12,7 +12,7 @@
   <style>
     html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Georgia,"Times New Roman",serif}
     #hud{position:fixed;left:12px;top:10px;color:#f3ead8;z-index:10;text-shadow:0 2px 6px #000;font-size:14px;line-height:1.45;pointer-events:none}
-    #hud b{color:#fff0b8}
+    #perfStats{display:none;position:fixed;left:12px;bottom:12px;z-index:15;background:#101419dd;color:#d9eddb;font:12px monospace;white-space:pre;padding:10px;pointer-events:none} #exploreHint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:11;color:#fff1c6;font:bold 15px Georgia;background:#201b12b0;padding:7px 13px;pointer-events:none}#exploreHint:empty{display:none}#hud b{color:#fff0b8}
     #cross{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;z-index:10;pointer-events:none}
     #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,245,220,.9);box-shadow:0 0 3px #000}
     #cross:before{left:4px;top:0;width:2px;height:10px}#cross:after{left:0;top:4px;width:10px;height:2px}
@@ -21,7 +21,7 @@
     #minimap{position:fixed;right:14px;bottom:14px;width:220px;height:220px;border:2px solid rgba(255,235,180,.5);background:rgba(20,20,18,.55);z-index:10}
     #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(30,25,18,.55),rgba(5,5,5,.90));color:#f4e8c8;z-index:30}
     #menu.hidden{display:none}
-    #panel{max-width:760px;padding:26px 32px;border:1px solid rgba(255,220,140,.3);background:rgba(18,14,10,.82);box-shadow:0 10px 50px rgba(0,0,0,.7);text-align:center}
+    #panel{max-width:760px;max-height:92vh;overflow-y:auto;box-sizing:border-box;padding:26px 32px;border:1px solid rgba(255,220,140,.3);background:rgba(18,14,10,.82);box-shadow:0 10px 50px rgba(0,0,0,.7);text-align:center}
     #panel h1{margin:0 0 6px;font-size:42px;letter-spacing:2px;color:#ffe7a0;text-shadow:0 2px 10px #000}
     #panel .sub{margin:0 0 16px;color:#d8c8a4;font-size:13px;letter-spacing:1px}
     #panel p{margin:8px 0;line-height:1.5;font-size:13px}
@@ -39,18 +39,22 @@
     #menuBtn{position:fixed;right:14px;top:12px;z-index:12;background:rgba(20,16,12,.7);color:#f4e8c8;border:1px solid rgba(255,220,140,.45);padding:5px 12px;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer}
     #menuBtn:hover{background:rgba(90,60,35,.85)}
     #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.35) 100%)}
+    #scope{position:fixed;inset:0;display:none;pointer-events:none;z-index:8;background:radial-gradient(circle at center,transparent 0%,transparent 40vmin,rgba(0,0,0,.82) 41vmin,#080b0d 43vmin);}
+    #scope::before,#scope::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#151819;}
+    #scope::before{width:76vmin;height:1px;}#scope::after{height:76vmin;width:1px;}
+    #scope span{position:absolute;top:calc(50% + 34vmin);left:50%;transform:translateX(-50%);font:12px monospace;color:#c4c1b1;}
   </style>
 </head>
 <body>
-<div id="hud"></div>
-<div id="cross"></div>
+<div id="hud"></div><div id="exploreHint"></div><div id="perfStats"></div>
+<div id="cross"></div><div id="scope"><span>3×</span></div>
 <div id="msg"></div>
 <div id="vignette"></div>
 <button id="menuBtn">MENU</button>
 <canvas id="minimap" width="220" height="220"></canvas>
 <div id="menu"><div id="panel">
   <h1>BERLIN 1941</h1>
-  <p class="sub">OPEN CITY · HISTORICAL FICTION</p>
+  <p class="sub">OPEN CITY · REMASTER V7</p>
   <p><b style="color:#ffb0a0">Historical fiction prototype.</b> An open-world anti-Nazi shooter set in a stylized 1941 Berlin. Fight the Nazi regime, free captives, and reach the Brandenburg Gate.</p>
   <p id="bootStatus" role="status">Loading Berlin…</p>
   <div class="menuBtns">
@@ -59,12 +63,17 @@
     <button id="btnRestart" class="btn">RESTART</button>
   </div>
   <div class="menuRow"><label for="musicVol">MUSIC VOLUME</label><input id="musicVol" type="range" min="0" max="100" value="35"><span id="volVal">35%</span></div>
+  <div class="menuRow"><label for="sfxVol">SOUND EFFECTS</label><input id="sfxVol" type="range" min="0" max="100" value="70"></div>
+  <div class="menuRow"><label for="voiceVol">DIALOGUE</label><input id="voiceVol" type="range" min="0" max="100" value="85"></div>
+  <div class="menuRow"><label for="goreSel">DAMAGE EFFECTS</label><select id="goreSel"><option>Full</option><option>Reduced</option><option>Off</option></select></div>
   <div class="menuRow"><label for="qualitySel">GRAPHICS QUALITY</label><select id="qualitySel"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></div>
+  <div class="menuRow"><label for="weatherSel">WEATHER</label><select id="weatherSel"><option>Auto</option><option>Clear</option><option>Rain</option><option>Storm</option><option>Fog</option><option>Snow</option></select></div>
+  <div class="menuRow"><label for="timeSel">TIME OF DAY</label><select id="timeSel"><option value="Cycle">Continue cycle</option><option value="6">Dawn</option><option value="12">Midday</option><option value="18">Dusk</option><option value="0">Midnight</option></select></div>
   <p class="touchHint">Rotate your phone to landscape for the best experience. Left stick to move; swipe right side to aim; use the on-screen action buttons.</p>
-  <p class="desktopHint"><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> move · mouse aim/attack · <span class="k">E</span> enter/exit car · <span class="k">F</span>/<span class="k">Enter</span> melee/use · <span class="k">R</span> reload · <span class="k">1-8</span> weapons · <span class="k">V</span> camera · <span class="k">M</span> music · <span class="k">Esc</span> menu</p>
-  <p>Weapons: <b>1</b> Hands · <b>2</b> Knife · <b>3</b> Crowbar · <b>4</b> Pickaxe · <b>5</b> Pistol · <b>6</b> Rifle · <b>7</b> Rocket · <b>8</b> Gatling</p>
+  <p class="desktopHint"><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> move · mouse aim/attack · <span class="k">E</span> U-Bahn / shop / tram / vehicle · <span class="k">F</span>/<span class="k">Enter</span> melee/use · <span class="k">R</span> reload · <span class="k">1-9</span> weapons · <span class="k">Z</span>/right-click sniper zoom · <span class="k">V</span> camera · <span class="k">M</span> music · <span class="k">F8</span> performance · <span class="k">Esc</span> menu</p>
+  <p>Weapons: <b>1</b> Hands · <b>2</b> Knife · <b>3</b> Crowbar · <b>4</b> Pickaxe · <b>5</b> Pistol · <b>6</b> Rifle · <b>7</b> Rocket · <b>8</b> Gatling · <b>9</b> Sniper</p>
 </div></div>
-<div id="mobileControls"><div id="aimZone" aria-label="Swipe to look"></div><div id="stick" aria-label="Movement joystick"><div id="knob"></div></div><div id="touchActions"><button data-action="fire">FIRE</button><button data-action="KeyF">USE</button><button data-action="KeyE">CAR</button><button data-action="KeyR">RELOAD</button><button data-action="KeyV">VIEW</button><button data-action="sprint">RUN</button><select id="mobileWeapon" aria-label="Weapon"><option value="1">Hands</option><option value="2">Knife</option><option value="3">Crowbar</option><option value="4">Pickaxe</option><option value="5">Pistol</option><option value="6" selected>Rifle</option><option value="7">Rocket</option><option value="8">Gatling</option></select></div></div>
+<div id="mobileControls"><div id="aimZone" aria-label="Swipe to look"></div><div id="stick" aria-label="Movement joystick"><div id="knob"></div></div><div id="touchActions"><button data-action="fire">FIRE</button><button data-action="KeyF">USE</button><button data-action="KeyE">BOARD</button><button data-action="KeyR">RELOAD</button><button data-action="KeyV">VIEW</button><button data-action="KeyZ">ZOOM</button><button data-action="sprint">RUN</button><select id="mobileWeapon" aria-label="Weapon"><option value="1">Hands</option><option value="2">Knife</option><option value="3">Crowbar</option><option value="4">Pickaxe</option><option value="5">Pistol</option><option value="6" selected>Rifle</option><option value="7">Rocket</option><option value="8">Gatling</option><option value="9">Sniper</option></select></div></div>
 <script>
 window.addEventListener('error',e=>{const b=document.getElementById('bootStatus');if(b && document.getElementById('btnResume').disabled) b.textContent='Could not start the game: '+(e.message||'resource unavailable')+'. Try a supported browser.';});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('btnResume').disabled)document.getElementById('bootStatus').textContent='Could not start: '+String(e.reason);});

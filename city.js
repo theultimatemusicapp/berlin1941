@@ -9,7 +9,10 @@ export function buildCity(A){
       const wx=x-w/2+(c+0.5)*w/cols, wy=y0+(r+0.5)*h/rows;
       const lit=Math.random()<litChance;
       const glass=lit?M.emissiveWin:M.glass;
-      facadeBatcher.add(wx,wy,z+faceZ*.09,ww,wh,.1,glass);
+      facadeBatcher.add(wx,wy,z+faceZ*.055,ww+.17,wh+.16,.10,M.stoneDark,false,true);
+      facadeBatcher.add(wx,wy,z+faceZ*.12,ww,wh,.07,glass);
+      facadeBatcher.add(wx,wy,z+faceZ*.18,.045,wh,.05,M.stoneLight,false,true);
+      facadeBatcher.add(wx,wy-wh*.5-.05,z+faceZ*.17,ww+.23,.10,.22,M.stoneLight,false,true);
     }
   }
   function sideWindowsX(x,y0,z,d,h,cols,rows,faceX=1){
@@ -17,8 +20,11 @@ export function buildCity(A){
     for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
       const wz=z-d/2+(c+0.5)*d/cols, wy=y0+(r+0.5)*h/rows;
       const lit=Math.random()<0.12;
-      const glass=lit?new THREE.MeshStandardMaterial({color:0xb28a4a,emissive:0xffd28a,emissiveIntensity:0.6,roughness:0.35}):M.glass;
-      facadeBatcher.add(x+faceX*.09,wy,wz,.1,wh,ww,glass);
+      const glass=lit?M.emissiveWin:M.glass;
+      facadeBatcher.add(x+faceX*.055,wy,wz,.10,wh+.16,ww+.17,M.stoneDark,false,true);
+      facadeBatcher.add(x+faceX*.12,wy,wz,.07,wh,ww,glass);
+      facadeBatcher.add(x+faceX*.18,wy,wz,.05,wh,.045,M.stoneLight,false,true);
+      facadeBatcher.add(x+faceX*.17,wy-wh*.5-.05,wz,.22,.10,ww+.23,M.stoneLight,false,true);
     }
   }
   function door(x,z,faceZ=1){
