@@ -28,18 +28,18 @@ export function createAtmosphere(T,{scene,sky,skyMat,sun,hemisphere,fill,rendere
   const lx=Math.cos(ang)*.82,ly=Math.max(.25,Math.abs(elev)),lz=.38;
   sun.position.set(player.pos.x+lx*210,player.pos.y+ly*210,player.pos.z+lz*210);sun.target.position.copy(player.pos);sun.target.updateMatrixWorld();
   sun.castShadow=!!renderer.shadowMap?.enabled&&day>.22;
-  sun.intensity=(.12+day*2.55)*(1-cloud*.68)+flash*1.6;
-  mix(sun.color,0x99b9ff,0xffedd1,day);if(twilight>.1)sun.color.lerp(colorB.setHex(0xffad78),twilight*.65);
-  hemisphere.intensity=.37+day*.75;mix(hemisphere.color,0x718ab5,0xe1ebf5,day);fill.intensity=.20+day*.18;
-  mix(skyMat.uniforms.top.value,0x101c35,0x719dcc,day);skyMat.uniforms.top.value.lerp(colorB.setHex(0x60717e),cloud*.72);
-  mix(skyMat.uniforms.horizon.value,0x35445a,0xdbe8ef,day);skyMat.uniforms.horizon.value.lerp(colorB.setHex(0xc19178),twilight*.38);skyMat.uniforms.horizon.value.lerp(colorB.setHex(0x89939c),cloud*.60);
+  sun.intensity=(.08+day*3.0)*(1-cloud*.57)+flash*1.6;
+  mix(sun.color,0x99b9ff,0xffe4c0,day);if(twilight>.1)sun.color.lerp(colorB.setHex(0xffad78),twilight*.65);
+  hemisphere.intensity=.25+day*.49;mix(hemisphere.color,0x718ab5,0xc8d5df,day);fill.intensity=.12+day*.14;
+  mix(skyMat.uniforms.top.value,0x101c35,0x7893ab,day);skyMat.uniforms.top.value.lerp(colorB.setHex(0x60717e),cloud*.72);
+  mix(skyMat.uniforms.horizon.value,0x35445a,0xc4ccd0,day);skyMat.uniforms.horizon.value.lerp(colorB.setHex(0xc19178),twilight*.38);skyMat.uniforms.horizon.value.lerp(colorB.setHex(0x89939c),cloud*.60);
   mix(skyMat.uniforms.bottom.value,0x253348,0xb2bbae,day);
   skyMat.uniforms.cloudLight.value=.12+day*.65;skyMat.uniforms.overcast.value=cloud;
   scene.background.copy(skyMat.uniforms.horizon.value);scene.fog.color.copy(scene.background);
   const q=quality(),base=q==='Ultra'?820:q==='High'?510:q==='Medium'?350:240;
-  scene.fog.near=Math.max(15,(q==='Low'?80:140)*(1-mist*.87));scene.fog.far=Math.max(70,base*(1-mist*.83));
+  scene.fog.near=Math.max(15,(q==='Low'?75:110)*(1-mist*.87));scene.fog.far=Math.max(70,base*(1-mist*.83));
   renderer.toneMappingExposure=(q==='Low'?1.12:1.0)*(.82+day*.20)+flash*.16;
-  materials.road.roughness=.93-wet*.57;materials.cobble.roughness=.89-wet*.51;
+  materials.road.roughness=.83-wet*.43;materials.cobble.roughness=.87-wet*.44;materials.road.color?.setScalar(1-wet*.36);materials.cobble.color?.setScalar(1-wet*.27);materials.road.envMapIntensity=.58+wet*.56;materials.cobble.envMapIntensity=.5+wet*.52;
   const brightness=clamp(1-day*1.4);mix(materials.lampGlow.color,0x48484a,0xffd59a,brightness);materials.emissiveWin.emissiveIntensity=.08+brightness*.60;
   lampTimer-=dt;
   if(lampTimer<=0){lampTimer=.65;const near=lamps.map(p=>({p,d:Math.hypot(p.x-player.pos.x,p.z-player.pos.z)})).sort((a,b)=>a.d-b.d);lights.forEach((l,i)=>{const item=near[i];l.intensity=0;if(item&&i<(q==='Low'?1:q==='Medium'?2:4)&&item.d<35){l.position.copy(item.p);l.intensity=brightness*28;}});}

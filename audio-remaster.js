@@ -1,14 +1,22 @@
 // Local playlist, gap-resistant dual-player transitions, and independent volume.
 export class LocalPlaylist {
   constructor({volume=.35,enabled=true,onStatus=()=>{}}={}) {
-    Object.assign(this,{volume,enabled,onStatus,tracks:[],index:-1,current:null,outgoing:null,started:false,failed:0});
+    Object.assign(this,{volume,enabled,onStatus,tracks:[],index:-1,current:null,outgoing:null,started:false,failed:0,deviceTracks:[]});
   }
   async load(){
     try { const r=await fetch('./music/manifest.json',{cache:'no-store'}); const a=await r.json();
-      if(Array.isArray(a)) this.tracks=a.filter(x=>typeof x==='string' && /^\.\/music\/track\d+\.mp3$|^music\/track\d+\.mp3$/.test(x));
+      if(Array.isArray(a)&&!this.deviceTracks.length) this.tracks=a.filter(x=>typeof x==='string' && /^\.\/music\/track\d+\.mp3$|^music\/track\d+\.mp3$/.test(x));
       for(let i=this.tracks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.tracks[i],this.tracks[j]]=[this.tracks[j],this.tracks[i]];}
       if(this.started&&this.enabled&&!this.current) this.next();
     }catch(e){this.onStatus('Local music unavailable');}
+  }
+  useDeviceFiles(files){
+    const valid=Array.from(files||[]).filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name));
+    if(!valid.length){this.onStatus('Select audio files from your device');return false;}
+    this.stop();for(const url of this.deviceTracks)URL.revokeObjectURL(url);
+    this.deviceTracks=valid.map(f=>URL.createObjectURL(f));this.tracks=this.deviceTracks.slice();
+    for(let i=this.tracks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.tracks[i],this.tracks[j]]=[this.tracks[j],this.tracks[i]];}
+    this.enabled=true;this.index=-1;this.failed=0;this.start();this.onStatus(valid.length+' local music tracks selected');return true;
   }
   start(){this.started=true;if(this.enabled&&!this.current&&this.tracks.length)this.next();}
   stop(){this.enabled=false;for(const a of [this.current,this.outgoing])if(a){a.pause();a.removeAttribute('src');a.load();}this.current=this.outgoing=null;this.fade=0;}

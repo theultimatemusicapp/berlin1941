@@ -1,3 +1,4 @@
+import {beginBuilding,finishBuilding} from './destruction-v9.js?v=10';
 // Surrounding 1941 Berlin city blocks / street dressing (denser, windowed)
 export function buildCity(A){
   const {THREE, scene, M, facadeBatcher, box, cyl, cone, shadow, colliders, windows, wallBanner, banner, lamp, makeCar} = A;
@@ -13,6 +14,8 @@ export function buildCity(A){
       facadeBatcher.add(wx,wy,z+faceZ*.12,ww,wh,.07,glass);
       facadeBatcher.add(wx,wy,z+faceZ*.18,.045,wh,.05,M.stoneLight,false,true);
       facadeBatcher.add(wx,wy-wh*.5-.05,z+faceZ*.17,ww+.23,.10,.22,M.stoneLight,false,true);
+      facadeBatcher.add(wx,wy+wh*.5+.065,z+faceZ*.16,ww+.28,.13,.25,M.stoneLight,false,true);
+      facadeBatcher.add(wx,wy+.13,z+faceZ*.19,ww,.045,.055,M.stoneDark,false,true);
     }
   }
   function sideWindowsX(x,y0,z,d,h,cols,rows,faceX=1){
@@ -25,10 +28,12 @@ export function buildCity(A){
       facadeBatcher.add(x+faceX*.12,wy,wz,.07,wh,ww,glass);
       facadeBatcher.add(x+faceX*.18,wy,wz,.05,wh,.045,M.stoneLight,false,true);
       facadeBatcher.add(x+faceX*.17,wy-wh*.5-.05,wz,.22,.10,ww+.23,M.stoneLight,false,true);
+      facadeBatcher.add(x+faceX*.16,wy+wh*.5+.065,wz,.25,.13,ww+.28,M.stoneLight,false,true);
+      facadeBatcher.add(x+faceX*.19,wy+.13,wz,.055,.045,ww,M.stoneDark,false,true);
     }
   }
   function door(x,z,faceZ=1){
-    const doorM=std(0x4a3a2a,{roughness:0.85});
+    const doorM=M.wood;
     const d=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.8,0.12),doorM); d.position.set(x,1.4,z+faceZ*0.1); scene.add(d);
     const k=new THREE.Mesh(new THREE.SphereGeometry(0.05,6,5),M.gold); k.position.set(x+0.45,1.3,z+faceX(0,faceZ)); scene.add(k);
     const arch=new THREE.Mesh(new THREE.BoxGeometry(2.0,0.22,0.3),M.stoneLight); arch.position.set(x,2.9,z+faceZ*0.14); scene.add(arch);
@@ -36,10 +41,15 @@ export function buildCity(A){
   function faceX(x,faceZ){return 0;} // dummy
 
   function makeBlock(x,z,w,d,h,opts={}){
+    const record=beginBuilding(A,x,z,w,d,h);
     const style = opts.style || 'apartment';
     const mat = opts.mat || M.stone;
     const fac = (Math.random()<0.5 ? (M.facade||mat) : (M.facade2||mat));
     const b = box(w,h,d,x,0,z,fac,true);
+    if(Math.abs(Math.round(x+z))%5===0)b.material=M.brick;
+    // Projecting plinth and extra horizontal masonry bands, batched with existing city.
+    box(w+.25,.32,d+.25,x,.04,z,M.stoneDark,false);
+    for(let yy=3.05;yy<h-1;yy+=3.2){box(w+.24,.12,d+.24,x,yy,z,M.stoneLight,false);}
     // cornice / string courses
     box(w+0.5,0.45,d+0.5,x,h-0.45,z,M.stoneLight,false);
     box(w+0.2,0.18,d+0.2,x,Math.max(3.2,h*0.45),z,M.stoneLight,false);
@@ -47,10 +57,13 @@ export function buildCity(A){
     for(const sx of [-1,1]) for(const sz of [-1,1]) box(0.35,h,0.35,x+sx*w/2,0,z+sz*d/2,M.stoneLight,false);
     // roof
     const roofH = opts.roofH ?? Math.max(2.4, Math.min(5.5, w*0.18));
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.72, roofH, 4), M.roof);
-    roof.position.set(x,h+roofH/2,z); roof.rotation.y=Math.PI/4; shadow(roof); scene.add(roof);
+    const roofW=w*.5+.38,roofD=d*.5+.38,ridge=Math.max(.4,(w-d)*.5);
+    const points=[[-roofW,0,-roofD],[roofW,0,-roofD],[roofW,0,roofD],[-roofW,0,roofD],[-ridge,roofH,0],[ridge,roofH,0]];
+    const faces=[[0,4,5,0,5,1],[1,5,2],[2,5,4,2,4,3],[3,4,0]];const rp=[],uv=[];for(const face of faces)for(const i of face){const p=points[i];rp.push(...p);uv.push(p[0]/w+.5,p[2]/d+.5);}
+    const roofGeo=new THREE.BufferGeometry();roofGeo.setAttribute('position',new THREE.Float32BufferAttribute(rp,3));roofGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));roofGeo.computeVertexNormals();
+    const roof = new THREE.Mesh(roofGeo,M.roof);roof.position.set(x,h,z);shadow(roof);scene.add(roof);
     // ridge
-    box(Math.max(w,d)*0.9,0.18,0.25,x,h+roofH-0.2,z,std(0x4a4642),false);
+    box(Math.max(.8,ridge*2),0.18,0.25,x,h+roofH-0.12,z,M.roofDark,false);
     // chimneys
     const chimN = opts.chimneys ?? (Math.random()<0.7?2:1);
     for(let i=0;i<chimN;i++){
@@ -87,7 +100,7 @@ export function buildCity(A){
     if(opts.banner){
       wallBanner(x,4,z+d/2+0.1,0,Math.min(4,w*0.3),Math.min(h-4,8));
     }
-    return b;
+    finishBuilding(A,record);return b;
   }
 
   // ---- Dense city around the main route ----

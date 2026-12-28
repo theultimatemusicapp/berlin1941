@@ -1,24 +1,27 @@
+import {upgradeMaterials,tileGround,createCinematicRenderer,createVisualEffects} from './graphics-v10.js?v=10';
+import {buildRailYard,createRailCannon} from './railway-v9.js?v=10';
+import {createDestruction} from './destruction-v9.js?v=10';
 import * as THREE from './three.module.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import * as SkeletonUtils from './SkeletonUtils.js';
-import { buildCity } from './city.js?v=7';
-import { buildLandmarks } from './buildings.js?v=2';
-import { setupBossesAndQuests } from './bosses_quests.js?v=2';
-import { installControls } from './controls.js';
-import { buildSedan } from './vehicle-v3.js';
-import { createCharacterFactory, animateCharacter } from './character-v3.js';
-import { initializeDamage, applyRegionDamage, injuryMobility, canFire, segmentBox, segmentSphere, regionAt, splitWall } from './combat-v3.js';
-import { createAerialSystem } from './aerial-v4.js';
-import { buildFortifications } from './fortifications-v4.js';
-import { createAtmosphere } from './atmosphere-v5.js';
-import { createCityLife } from './city-life-v5.js';
-import { LocalPlaylist, WorldSound, AerialSound, WeatherSound } from './audio-remaster.js';
-import { createColliderStore } from './spatial-v51.js';
-import { buildRenderSectors } from './render-v51.js';
-import { createShops } from './shops-v6.js';
-import { createTrams } from './trams-v6.js';
-import { createMetro } from './metro-v7.js';
-import { createFacadeBatcher } from './static-batches.js?v=7';
+import { buildCity } from './city.js?v=10';
+import { buildLandmarks } from './buildings.js?v=10';
+import { setupBossesAndQuests } from './bosses_quests.js?v=10';
+import { installControls } from './controls.js?v=10';
+import { buildSedan } from './vehicle-v3.js?v=10';
+import { createCharacterFactory, animateCharacter } from './character-v3.js?v=10';
+import { initializeDamage, applyRegionDamage, injuryMobility, canFire, segmentBox, segmentSphere, regionAt, splitWall } from './combat-v3.js?v=10';
+import { createAerialSystem } from './aerial-v4.js?v=10';
+import { buildFortifications } from './fortifications-v4.js?v=10';
+import { createAtmosphere } from './atmosphere-v5.js?v=10';
+import { createCityLife } from './city-life-v5.js?v=10';
+import { LocalPlaylist, WorldSound, AerialSound, WeatherSound } from './audio-remaster.js?v=10';
+import { createColliderStore } from './spatial-v51.js?v=10';
+import { buildRenderSectors } from './render-v51.js?v=10';
+import { createShops } from './shops-v6.js?v=10';
+import { createTrams } from './trams-v6.js?v=10';
+import { createMetro } from './metro-v7.js?v=10';
+import { createFacadeBatcher } from './static-batches.js?v=10';
 const mobile=matchMedia('(pointer:coarse)').matches;
 const storage={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},remove(k){try{localStorage.removeItem(k)}catch{}}};
 
@@ -27,11 +30,14 @@ const renderer = new THREE.WebGLRenderer({antialias:!mobile, powerPreference:'hi
 renderer.setSize(innerWidth, innerHeight);
 // macOS/browser-stable settings (WebGL/Three.js; browser controls Metal/VSync/present mode)
 const postFX={enabled:true};
+const cinematic=createCinematicRenderer(THREE,renderer);
+let visualFX=null;
 const QUALITY = {
-  mode: mobile?'Low':'High',
+  mode: (['Low','Medium','High','Ultra'].includes(storage.get('berlin_quality_v10'))?storage.get('berlin_quality_v10'):(mobile?'Low':'High')),
   apply(){
     const dpr = Math.min(window.devicePixelRatio || 1, mobile?(this.mode==='Low'?0.85:1.15):(this.mode==='Ultra'?2:this.mode==='High'?1.35:this.mode==='Medium'?1.10:1));
     renderer.setPixelRatio(dpr);
+    storage.set('berlin_quality_v10',this.mode);
     renderer.shadowMap.enabled = this.mode!=='Low';
     renderer.shadowMap.autoUpdate=this.mode==='Ultra';
     scene.fog.near=this.mode==='Low'?80:140;scene.fog.far=this.mode==='Ultra'?820:this.mode==='High'?510:this.mode==='Medium'?350:240; camera.far=scene.fog.far+160;camera.updateProjectionMatrix();
@@ -39,7 +45,7 @@ const QUALITY = {
     const sm = this.mode==='Ultra'?Math.min(4096,renderer.capabilities.maxTextureSize||4096):this.mode==='High'?2048:1024;
     if(sun.shadow.map&&sun.shadow.mapSize.x!==sm){sun.shadow.map.dispose();sun.shadow.map=null;}
     sun.shadow.mapSize.set(sm,sm);
-    const r = this.mode==='Ultra'?180:this.mode==='High'?150:this.mode==='Medium'?120:90;
+    const r = this.mode==='Ultra'?180:this.mode==='High'?105:this.mode==='Medium'?100:90;
     sun.shadow.camera.left=-r; sun.shadow.camera.right=r; sun.shadow.camera.top=r; sun.shadow.camera.bottom=-r;
     renderer.toneMappingExposure = this.mode==='Low'?1.15:1.0;
     renderer.shadowMap.needsUpdate = true;
@@ -69,7 +75,7 @@ sun.shadow.camera.top=140; sun.shadow.camera.bottom=-140;
 sun.shadow.camera.near=10; sun.shadow.camera.far=420;
 sun.shadow.bias = -0.00025;
 sun.shadow.normalBias = 0.035;
-sun.shadow.radius=2;
+sun.shadow.radius=3;
 scene.add(sun); scene.add(sun.target);
 const fill = new THREE.DirectionalLight(0xdbe8ff, 0.35); fill.position.set(-140,90,-80); scene.add(fill);
 QUALITY.apply();
@@ -180,6 +186,7 @@ const M = {
   smoke: new THREE.MeshStandardMaterial({color:0x666666,transparent:true,opacity:0.35,roughness:1}),
   flash: new THREE.MeshBasicMaterial({color:0xfff0b0,transparent:true,opacity:0.9}),
 };
+const visualMaterials=upgradeMaterials(THREE,M,tex,renderer);
 function shadow(m){ m.castShadow=true; m.receiveShadow=true; return m; }
 function box(w,h,d,x,y,z,mat,col=false){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
@@ -223,10 +230,11 @@ function groundBumpHeight(x,z){
 
 // ------------------------------------------------------------------ world base
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400,1400), M.grass);
+const guv=ground.geometry.attributes.uv;for(let i=0;i<guv.count;i++)guv.setXY(i,guv.getX(i)*240,guv.getY(i)*140);guv.needsUpdate=true;
 ground.rotation.x=-Math.PI/2; ground.position.y=-0.02; ground.receiveShadow=true; scene.add(ground);
 // big plaza/road base
-box(1800,0.06,420,-250,-0.02,0,M.cobble,false);
-box(1800,0.08,70,-250,0.02,0,M.road,false); // main road
+tileGround(box(1800,0.06,420,-250,-0.02,0,M.cobble,false),1800,420,2.8);
+tileGround(box(1800,0.08,70,-250,0.02,0,M.road,false),1800,70,5); // main road
 // sidewalks
 box(1800,0.14,16,-250,0.04, 43,M.stoneLight,false);
 box(1800,0.14,16,-250,0.04,-43,M.stoneLight,false);
@@ -429,7 +437,7 @@ function attachTruckModel(car){
 }
 function makeCar(x,z,color=0x2f3b2f, style='sedan', rotY=0){
   const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotY;
-  const paint=std(color,{roughness:0.28,metalness:0.48,envMapIntensity:0.9});
+  const paint=std(color,{roughness:0.36,metalness:0.48,envMapIntensity:1.1,roughnessMap:visualMaterials.metal.roughnessMap,normalMap:visualMaterials.metal.normalMap,normalScale:new THREE.Vector2(.18,.18)});
   const paintDark=std(new THREE.Color(color).multiplyScalar(0.7).getHex(),{roughness:0.5,metalness:0.2});
   const chrome=std(0xb8bcc0,{roughness:0.2,metalness:0.85});
   const wheelMat=std(0x1a1a1a,{roughness:0.9});
@@ -863,10 +871,12 @@ function ensureLabel(n){
 }
 function updateLabels(){
   for(const n of npcs){
+    if(n.mecha){if(n.label)n.label.visible=false;continue;}
     if(n.name && !n.civilian && !n.friendly) ensureLabel(n);
     if(!n.label) continue;
     if(n.dead){ n.label.visible=false; continue; }
-    n.label.position.copy(n.pos).add(new THREE.Vector3(0, n.boss?2.9:2.5, 0));
+    n.label.position.copy(n.pos).add(new THREE.Vector3(0, n.mechHeight?n.mechHeight+1.3:n.boss?2.9:2.5, 0));
+    if(n.mecha)n.label.scale.set(5.5,1.2,1);
     n.label.visible = n.pos.distanceTo(player.pos) < 120;
   }
 }
@@ -1004,6 +1014,7 @@ function detachRegion(n,key,origin){
 function killNPC(n,cause=''){
  if(n.dead)return;n.dead=true;n.hp=0;
  if(!n.civilian&&!n.friendly)player.kills=(player.kills||0)+1;
+ if(n.mecha){n.mecha.defeat();if(window.__dbg?.questApi?.onNPCKilled)window.__dbg.questApi.onNPCKilled(n);return;}
  if(n.onDeath)try{n.onDeath(cause);}catch(e){console.error(e);}
  if(window.__dbg?.questApi?.onNPCKilled)try{window.__dbg.questApi.onNPCKilled(n);}catch(e){console.error(e);}
  // Preserve the character silhouette instead of spawning unrelated geometric chunks.
@@ -1013,6 +1024,7 @@ function killNPC(n,cause=''){
 function msgKill(n){if(n.name){msg(n.name+' neutralized!');speak(n.name+' down.','de-DE');}}
 function hitNPC(n,dmg,opts={}){
  if(n.dead)return;
+ if(n.mecha){n.mecha.damage(dmg,opts);return;}
  if(opts.mode==='melee')cityLife.report(player.pos,1.1);
  npcVoice(n,n.civilian?["Hilfe!","Was ist los?"]:["Nein! Nein!","Hilfe!","Achtung!"]);
  const origin=opts.origin||n.pos.clone().add(new THREE.Vector3(0,1.15,0));
@@ -1040,6 +1052,7 @@ function hitNPC(n,dmg,opts={}){
 function updateInjury(n,dt){if(!n.damage)return;for(let i=n.damage.bleeding.length-1;i>=0;i--){const b=n.damage.bleeding[i];b.remaining-=dt;b.next-=dt;if(b.remaining<=0){n.damage.bleeding.splice(i,1);continue;}if(b.next<=0){spawnBlood(n.pos.clone().add(b.anchor),2,.2);b.next=.16;}}}
 const impactMaterial=new THREE.MeshStandardMaterial({color:0xb8aa95,roughness:.96});
 function environmentImpact(pos,normal,heavy=false){
+ visualFX?.impact(pos);
  spawnDecal(pos,normal,{size:heavy?.24:.065+Math.random()*.035,color:0x231f19,opacity:.96,life:240});
  spawnDecal(pos,normal,{size:heavy?.43:.13,color:0x746a59,opacity:.45,life:180});
  worldSound.burst(heavy?300:1000,.09,.045);
@@ -1079,6 +1092,7 @@ function destroyTank(tk){
   msg('Tank destroyed!');
 }
 function explode(pos, radius=8, dmg=140){
+  visualFX?.blast(pos,Math.min(2.5,radius/6));
   const flash=new THREE.Mesh(new THREE.SphereGeometry(1,10,8), M.flash);
   flash.position.copy(pos); scene.add(flash);
   gibs.push({mesh:flash, vel:new THREE.Vector3(), spin:new THREE.Vector3(), life:0.28, part:'flash', grow:8});
@@ -1092,7 +1106,7 @@ function explode(pos, radius=8, dmg=140){
   sfxExplosion();
   for(const n of npcs){
     if(n.dead) continue;
-    const d=Math.hypot(n.pos.x-pos.x, n.pos.z-pos.z, (n.pos.y+1)-pos.y);
+    const d=n.mecha?Math.hypot(Math.max(0,Math.hypot(n.pos.x-pos.x,n.pos.z-pos.z)-n.mechRadius), Math.max(0,pos.y-n.mechHeight,-pos.y)):Math.hypot(n.pos.x-pos.x, n.pos.z-pos.z, (n.pos.y+1)-pos.y);
     if(d<radius){ hitNPC(n, dmg*(1-d/radius*0.45), {mode:'blast', origin:pos}); }
   }
   for(const tk of tanks){
@@ -1131,6 +1145,8 @@ addEventListener('keydown',e=>{
 });
 function action(code){
   if(menuOpen)return;
+  if(railSystem.action(code))return;
+  if(code==='KeyE'&&railSystem.interact()){setScope(false);return;}
   if(code==='prevWeapon'||code==='nextWeapon'){const names=['hands','knife','crowbar','pickaxe','pistol','rifle','rocket','gatling','sniper'];const i=(Math.max(0,names.indexOf(player.weapon))+(code==='prevWeapon'?names.length-1:1))%names.length;code='Digit'+(i+1);}
   if(code==='Digit1') { player.weapon='hands'; buildFPWeapon(); }
   if(code==='Digit2') { player.weapon='knife'; buildFPWeapon(); }
@@ -1152,7 +1168,7 @@ function action(code){
   if(code==='KeyL'){ renderer.shadowMap.enabled=!renderer.shadowMap.enabled; sun.castShadow=renderer.shadowMap.enabled; renderer.shadowMap.needsUpdate=true; msg(renderer.shadowMap.enabled?'Shadows ON':'Shadows OFF'); }
   if(code==='KeyG'){ const modes=['Low','Medium','High','Ultra']; QUALITY.mode=modes[(modes.indexOf(QUALITY.mode)+1)%modes.length]; QUALITY.apply(); document.getElementById('qualitySel').value=QUALITY.mode; msg('Quality: '+QUALITY.mode); }
   if(code==='KeyV'){if(player.underground){msg('First-person view in the U-Bahn.');return;}if(scopeZoom)setScope(false); player.camMode = player.camMode==='first' ? 'third' : 'first'; msg(player.camMode==='first'?'First-person':'Third-person'); }
-  if(code==='KeyP'){ postFX.enabled=!postFX.enabled; document.getElementById('vignette').style.opacity = postFX.enabled?'1':'0'; renderer.toneMappingExposure += postFX.enabled? -0.03:0.03; msg(postFX.enabled?'Post FX ON':'Post FX OFF'); }
+  if(code==='KeyP'){ postFX.enabled=!postFX.enabled; document.getElementById('vignette').style.opacity = postFX.enabled?'1':'0';  msg(postFX.enabled?'Post FX ON':'Post FX OFF'); }
 }
 
 addEventListener('keyup',e=>{ keys[e.code]=false; });
@@ -1189,7 +1205,7 @@ document.addEventListener('pointerlockchange',()=>{
   pointerLocked=document.pointerLockElement===renderer.domElement;
   if(!mobile && !pointerLocked && gameStarted && !menuOpen) showMenu();
 });
-function look(dx,dy){if(menuOpen)return;const sens=scopeZoom?.29:1;player.yaw-=dx*.0024*sens;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-dy*.002*sens));}
+function look(dx,dy){if(menuOpen)return;if(railSystem.look(dx,dy))return;const sens=scopeZoom?.29:1;player.yaw-=dx*.0024*sens;player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-dy*.002*sens));}
 document.addEventListener('mousemove',e=>{if(pointerLocked&&!mobile)look(e.movementX,e.movementY);});
 addEventListener('mousedown',e=>{ if(menuOpen || e.target!==renderer.domElement) return; if(e.button===2){e.preventDefault();toggleScope();return;} if(e.button===0) { mouseDown=true; if(pointerLocked) shoot(); }});
 
@@ -1276,6 +1292,8 @@ function startMusic(){playlist.start();}
 function toggleMusic(){playlist.toggle();storage.set('berlin1941_music_enabled',playlist.enabled?'1':'0');}
 function nextTrack(){playlist.enabled=true;storage.set('berlin1941_music_enabled','1');playlist.next();}
 playlist.load();
+const deviceMusic=document.getElementById('deviceMusic');
+if(deviceMusic)deviceMusic.onchange=()=>{if(playlist.useDeviceFiles(deviceMusic.files)){storage.set('berlin1941_music_enabled','1');document.getElementById('deviceMusicStatus').textContent=deviceMusic.files.length+' selected · stays on device';}deviceMusic.value='';};
 let stepTimer=0;
 // ------------------------------------------------------------------ guns / bullets
 const bullets=[];
@@ -1302,7 +1320,8 @@ function reload(){
   updateAvatarWeapon();
 }
 function shoot(){
-  if(player.underground||player.inTram||player.hp<=0 || player.reloading>0 || player.cooldown>0) return;
+  if(railSystem.occupied){railSystem.fire();return;}
+  if(questApi?.robo?.intro>0||player.underground||player.inTram||player.hp<=0 || player.reloading>0 || player.cooldown>0) return;
   // tank weapon fire when driving giant tank
   if(player.inCar && player.inCar.giant){
     const tk=player.inCar;
@@ -1353,11 +1372,11 @@ function shoot(){
   // muzzle flash light + flash mesh
   const muzzlePos=player.pos.clone().add(new THREE.Vector3(0,1.55,0))
     .add(new THREE.Vector3(0,0,-0.9).applyEuler(new THREE.Euler(player.pitch,player.yaw,0,'YXZ')));
+  visualFX?.muzzle(muzzlePos);
   const flash=new THREE.Mesh(new THREE.ConeGeometry(0.10,0.28,7),new THREE.MeshBasicMaterial({color:0xffd878,transparent:true,opacity:0.9}));
   flash.position.copy(muzzlePos); flash.rotation.set(player.pitch,player.yaw,0,'YXZ'); flash.rotation.x+=Math.PI/2;
   scene.add(flash); gibs.push({mesh:flash,vel:new THREE.Vector3(),spin:new THREE.Vector3(),life:0.06,part:'flash'});
-  const flashLight=new THREE.PointLight(0xffc46a,3.0,12); flashLight.position.copy(muzzlePos); scene.add(flashLight);
-  setTimeout(()=>scene.remove(flashLight),55);
+  // The fixed cinematic light pool handles muzzle lighting without invalidating scene shaders.
   for(let i=0;i<st.pellets;i++){
     const dir=new THREE.Vector3((Math.random()-0.5)*st.spread,(Math.random()-0.5)*st.spread,-1)
       .applyEuler(new THREE.Euler(player.pitch, player.yaw, 0,'YXZ')).normalize();
@@ -1373,6 +1392,7 @@ function shoot(){
   }
 }
 function melee(stOverride=null){
+  if(railSystem.occupied){railSystem.fire();return;}
   if(player.underground||player.inCar||player.inTram) return;
   const st = stOverride || weaponStats();
   const w=player.weapon;
@@ -1382,7 +1402,7 @@ function melee(stOverride=null){
   if(window.__dbg?.questApi?.interact){ try{ if(window.__dbg.questApi.interact()) return; }catch(e){} }
   let best=null,bestD=(st.range||2.2),hitPoint=null;
   const start=player.pos.clone().add(new THREE.Vector3(0,1.6,0)),dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(player.pitch,player.yaw,0,'YXZ')).normalize(),end=start.clone().addScaledVector(dir,bestD);
-  for(const n of npcs){if(n.dead)continue;const d=n.pos.distanceTo(player.pos);if(d>bestD+.5)continue;const t=segmentBox(start,end,{x:n.pos.x-.62,y:n.pos.y,z:n.pos.z-.62},{x:n.pos.x+.62,y:n.pos.y+2.1,z:n.pos.z+.62});if(t!==null&&d<bestD){bestD=d;best=n;hitPoint=start.clone().lerp(end,t);}}
+  for(const n of npcs){if(n.dead)continue;if(n.mecha){const h=n.mecha.segment(start,end);if(h&&h.t*start.distanceTo(end)<bestD){bestD=h.t*start.distanceTo(end);best=n;hitPoint=start.clone().lerp(end,h.t);}continue;}const d=n.pos.distanceTo(player.pos);if(d>bestD+.5)continue;const t=segmentBox(start,end,{x:n.pos.x-.62,y:n.pos.y,z:n.pos.z-.62},{x:n.pos.x+.62,y:n.pos.y+2.1,z:n.pos.z+.62});if(t!==null&&d<bestD){bestD=d;best=n;hitPoint=start.clone().lerp(end,t);}}
   if(best){ hitNPC(best, st.dmg||70, {mode:'melee', origin:hitPoint,weapon:w,direction:dir}); sfxHit(); msg((player.weapon||'Melee').toUpperCase()+' hit!'); }
   else msg(w==='hands'?'Punch!':w.toUpperCase()+' swing!');
 }
@@ -1680,10 +1700,11 @@ coupleSpots.forEach(([x1,z1,x2,z2])=>{
 });
 
 // ------------------------------------------------------------------ build world modules
-const A = { THREE, scene, M, facadeBatcher, std, box, cyl, cone, shadow, colliders, windows, wallBanner, banner, lamp, makeCar, npcs, player, msg, makeNPC, hitNPC, spawnBlood };
+const A = { THREE, scene, M, facadeBatcher, std, box, cyl, cone, shadow, colliders, windows, wallBanner, banner, lamp, makeCar, npcs, player, msg, makeNPC, hitNPC, spawnBlood, killNPC, spatial:collisionGrid, sound:worldSound, gibs, bullets, vehicles, destructibleBuildings:[],visualBlast:(p,s)=>visualFX?.blast(p,s) };
 const cityStart=new Set(scene.children);
 buildLandmarks(A);
 buildCity(A);
+const railDepot=buildRailYard(A);
 const shopSystem=createShops(A,{spatial:collisionGrid,player,msg,voice:npcVoice});
 const tramSystem=createTrams(A,{spatial:collisionGrid,player,msg,sound:worldSound,vehicles});
 const metroSystem=createMetro(A,{spatial:collisionGrid,player,msg,sound:worldSound,onLayer:below=>{player.underground=below;setScope(false);(below?metroSystem.scene:scene).add(camera);player.camMode='first';}});
@@ -1698,7 +1719,7 @@ function batchCityBoxes(){
  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);}
  let count=0;
  for(const list of groups.values()){if(list.length<3)continue;const first=list[0],batch=new THREE.InstancedMesh(unit,first.material,list.length);batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
- list.forEach((o,i)=>{const p=o.geometry.parameters;dummy.position.copy(o.position);dummy.quaternion.copy(o.quaternion);dummy.scale.set(o.scale.x*p.width,o.scale.y*p.height,o.scale.z*p.depth);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);scene.remove(o);});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch);count+=list.length-1;}
+ list.forEach((o,i)=>{const p=o.geometry.parameters;dummy.position.copy(o.position);dummy.quaternion.copy(o.quaternion);dummy.scale.set(o.scale.x*p.width,o.scale.y*p.height,o.scale.z*p.depth);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);if(o.userData.destructOwner)o.userData.destructOwner.instances.push({mesh:batch,index:i});scene.remove(o);});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch);count+=list.length-1;}
  console.log('Static city draw objects reduced',count);
 }
 batchCityBoxes();
@@ -1708,6 +1729,9 @@ const staticWorld=buildRenderSectors(THREE,scene,scene.children.filter(o=>o!==sk
 let renderSectorStats={};
 function cullStaticCity(){renderSectorStats=staticWorld.update(camera,scene.fog.far,QUALITY.mode,scopeZoom,sun.castShadow?165:0);}
 const questApi = setupBossesAndQuests(A);
+const destruction=createDestruction(A);
+visualFX=createVisualEffects(THREE,scene,()=>QUALITY.mode,destruction.records);
+const railSystem=createRailCannon(A,railDepot,destruction);
 const createPeriodCharacter=createCharacterFactory(THREE,document);
 function upgradeCharacter(n,index){
  if(n.rig||n.name||n.boss||n.villain||n.friendly)return;
@@ -1826,7 +1850,7 @@ function updateDriving(dt){
 
   // run over NPCs
   for(const n of npcs){
-    if(n.dead) continue;
+    if(n.dead||n.mecha) continue;
     const d = Math.hypot(n.pos.x-c.pos.x, n.pos.z-c.pos.z);
     const rr = isTank?(c.giant?4.8:2.8):2.0;
     if(d < rr && Math.abs(c.speed) > 2.0){
@@ -1865,6 +1889,7 @@ function updateBullets(dt){
   if(end.y<=.1 && start.y>.1)candidate((start.y-.1)/(start.y-end.y),'ground',null);
   for(const c of collisionGrid.query(start.x,start.z,end.x,end.z)){const v=segmentBox(start,end,c.min,c.max);if(v)candidate(v.t,'wall',c,v);}
   for(const n of npcs){if(n.dead||n.airborne||b.enemy&&(!n.civilian&&!n.friendly))continue;
+    if(n.mecha){const hit=n.mecha.segment(start,end);if(hit)candidate(hit.t,'npc',n,{region:hit.region});continue;}
     // broad phase then articulated hit regions, in world coordinates
     const p=n.pos;const broad=segmentBox(start,end,{x:p.x-.65,y:p.y,z:p.z-.65},{x:p.x+.65,y:p.y+2.15,z:p.z+.65});
     if(!broad)continue;
@@ -1903,7 +1928,7 @@ function animatePeriodSoldier(n,dt,speed){
 function updateNPCs(frameDt){
   let npcSteps=0;
   for(const n of npcs){
-    if(n.dead||n.airborne||n.friendly) continue;
+    if(n.dead||n.airborne||n.friendly||n.mecha) continue;
     const range=Math.hypot(n.pos.x-player.pos.x,n.pos.z-player.pos.z);
     const renderRange=scopeZoom?435:QUALITY.mode==='Ultra'?435:QUALITY.mode==='High'?315:QUALITY.mode==='Medium'?225:160;
     n.group.visible=range<renderRange;
@@ -2074,11 +2099,11 @@ function drawHUD(){
   const alive = npcs.filter(n=>!n.dead && !n.civilian).length;
   const hour=atmosphere.hour;const timeLabel=String(Math.floor(hour)).padStart(2,"0")+":"+String(Math.floor((hour%1)*60)).padStart(2,"0");
   const alertLabel=["Quiet","Suspicious","Alert","Pursuit","High alert","Lockdown"][cityLife.level];
-  const contextual=metroSystem.hint()||tramSystem.hint()||shopSystem.hint();
+  const contextual=railSystem.hint()||metroSystem.hint()||tramSystem.hint()||shopSystem.hint();
   document.getElementById("exploreHint").textContent=contextual;
   const questLine = metroSystem.active?'<b>U-Bahn:</b> Explore the platform, take the train or use an exit.':(window.__dbg?.questApi?.hudHTML?.() || '<b>Mission:</b> Find Oskar Schindler and save the Jews he is hiding.');
   hud.innerHTML = `<b>HP</b> ${Math.max(0,Math.round(player.hp))} &nbsp; <b>Weapon</b> ${w.toUpperCase()} &nbsp; <b>Ammo</b> ${ammo} &nbsp; <b>Kills</b> ${player.kills||0} &nbsp; <b>Enemies</b> ${alive} &nbsp; <b>Q</b> ${QUALITY.mode} · ${fps||'–'} FPS<br>`+
-    `<span style="opacity:.95">${questLine}</span><br><b>${timeLabel}</b> ·  ${metroSystem.active?'Underground':atmosphere.weather} · <b>Alert</b> ${alertLabel} (${cityLife.level}/5)<br>`+
+    `<span style="opacity:.95">${questLine}${railSystem.hud()}</span><br><b>${timeLabel}</b> ·  ${metroSystem.active?'Underground':atmosphere.weather} · <b>Alert</b> ${alertLabel} (${cityLife.level}/5)<br>`+
     `<span class="desktopHint" style="opacity:.8">WASD move · Mouse shoot · E enter/exit tank/car · F/Enter melee · R reload · 1 Hands 2 Knife 3 Crowbar 4 Pickaxe 5 Pistol 6 Rifle 7 Rocket 8 Gatling · 9 Sniper · Z/Right-click zoom · M music · Esc menu</span>`;
 }
 function drawMinimap(){
@@ -2108,6 +2133,7 @@ function drawMinimap(){
   mctx.fillStyle='#7f7'; mctx.beginPath(); mctx.arc(pxp,pyp,4,0,Math.PI*2); mctx.fill();
   mctx.strokeStyle='#7f7'; mctx.beginPath(); mctx.moveTo(pxp,pyp); mctx.lineTo(pxp-Math.sin(player.yaw)*12,pyp-Math.cos(player.yaw)*12); mctx.stroke();
   questApi?.drawMinimap?.(mctx,x=>px(x,player.pos.z)[0],z=>px(player.pos.x,z)[1]);
+  railSystem.drawMap(mctx,px);
 }
 
 // ------------------------------------------------------------------ wind debris (budgeted)
@@ -2240,8 +2266,8 @@ function animate(){
       player.cooldown=Math.max(0,player.cooldown-dt);
       if(player.inCar && player.inCar.giant) player.inCar.cannonCd=Math.max(0,(player.inCar.cannonCd||0)-dt);
       if(mouseDown && (pointerLocked || mobile || controllerFire)) shoot();
-      updateDriving(dt);
-      updateOnFoot(dt);
+      if(!questApi.robo.intro&&!railSystem.occupied){updateDriving(dt);updateOnFoot(dt);}
+      const body=player.inCar?.pos||player.pos;questApi.robo.collide(body,player.inCar?2:.7);railSystem.collide(body,player.inCar?2:.7);if(player.inCar){player.inCar.group.position.copy(body);player.pos.x=body.x;player.pos.z=body.z;}
       tramSystem.tick(dt);shopSystem.tick();
       updateBullets(dt);
       updateNPCs(dt);
@@ -2251,6 +2277,7 @@ function animate(){
     }
   }
 
+  if(!menuOpen&&!document.hidden)railSystem.tick(dt,keys);
   // camera
   if(player.inCar){
     const c=player.inCar;
@@ -2279,12 +2306,14 @@ function animate(){
     if(playerAvatar) playerAvatar.visible=false;
   }
 
+  if(!menuOpen&&railSystem.cameraOverride(camera)){fp.visible=false;if(playerAvatar)playerAvatar.visible=false;}
+  else if(!menuOpen&&!metroSystem.active&&questApi.robo.cameraOverride(camera)){fp.visible=false;if(playerAvatar)playerAvatar.visible=false;}
   if(!metroSystem.active)updateLabels();
   if(now-lastHud>.125){drawHUD();drawMinimap();lastHud=now;const select=document.getElementById('mobileWeapon');select.value=String(['hands','knife','crowbar','pickaxe','pistol','rifle','rocket','gatling','sniper'].indexOf(player.weapon)+1);}
   aerial.tick(dt,menuOpen||document.hidden||player.hp<=0||metroSystem.active);
   if(menuOpen||document.hidden)atmosphere.tick(0,true);
   if(scopeZoom&&(player.weapon!=='sniper'||player.inCar||player.inTram||metroSystem.active||menuOpen||player.hp<=0))setScope(false);
-  if(scopeZoom||player.inTram||metroSystem.active)fp.visible=false;
+  if(scopeZoom||player.inTram||metroSystem.active||railSystem.occupied)fp.visible=false;
   playlist.tick(dt);worldSound.motor(player.inCar?.speed||0,!!player.inCar&&!menuOpen);
   perf.updateMs=performance.now()-frameStart;
   if(document.hidden)return;
@@ -2292,7 +2321,8 @@ function animate(){
   menuFrameDone=menuOpen;lastQuality=QUALITY.mode;lastMenuRender=now;
   if(!metroSystem.active)cullStaticCity();
   if(!metroSystem.active&&sun.castShadow&&now-lastShadow>(QUALITY.mode==='Ultra'?.09:QUALITY.mode==='High'?.20:.32)){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
-  const renderStart=performance.now();renderer.render(metroSystem.active?metroSystem.scene:scene,camera);perf.renderMs=performance.now()-renderStart;
+  if(!menuOpen)visualFX.tick(dt,player.pos,metroSystem.active||!!shopSystem.inside());
+  const renderStart=performance.now();cinematic.render(metroSystem.active?metroSystem.scene:scene,camera,QUALITY.mode,postFX.enabled,now);perf.renderMs=performance.now()-renderStart;
   if(now-lastPerf>.5){lastPerf=now;const info=renderer.info?.render;const grid=collisionGrid.stats();document.getElementById("perfStats").textContent= "FPS "+(fps||"–")+" · CPU update "+perf.updateMs.toFixed(1)+" ms · render submit "+perf.renderMs.toFixed(1)+" ms\nDraw calls "+(info?.calls??"–")+" · triangles "+(info?.triangles??"–")+" · visible city "+renderSectorStats.visibleSectors+"/"+renderSectorStats.sectors+" sectors\nNPC steps "+perf.npcSteps+"/"+npcs.length+" · collision candidates "+grid.candidates+"/"+grid.baseline;}
 }
 // Start after checkpoint and debug API initialization.
@@ -2305,11 +2335,11 @@ if(!mobile)try{ renderer.compile(scene, camera); }catch(e){ console.warn('shader
 
 // checkpoint/save
 function saveGame(){
-  const savePos=metroSystem.active?metroSystem.clearSurface(metroSystem.nearest()):player.inTram?(tramSystem.safeExit(player.inTram)||player.pos):player.pos;
-  try{ localStorage.setItem('berlin1941_save', JSON.stringify({x:savePos.x,z:savePos.z,hp:player.hp,kills:player.kills,weapon:player.weapon,ammo:player.ammo,mag:player.mag,yaw:player.yaw,pitch:player.pitch,camMode:player.camMode,score:player.score,mission:questApi.snapshot?.(),atmosphere:atmosphere.snapshot(),cityLife:cityLife.snapshot(),shops:shopSystem.snapshot(),metro:metroSystem.snapshot()})); }catch(e){}
+  const savePos=railSystem.occupied?railSystem.safeExit():metroSystem.active?metroSystem.clearSurface(metroSystem.nearest()):player.inTram?(tramSystem.safeExit(player.inTram)||player.pos):player.pos;
+  try{ localStorage.setItem('berlin1941_save', JSON.stringify({x:savePos.x,z:savePos.z,hp:player.hp,kills:player.kills,weapon:player.weapon,ammo:player.ammo,mag:player.mag,yaw:player.yaw,pitch:player.pitch,camMode:player.camMode,score:player.score,mission:questApi.snapshot?.(),atmosphere:atmosphere.snapshot(),cityLife:cityLife.snapshot(),shops:shopSystem.snapshot(),metro:metroSystem.snapshot(),rail:railSystem.snapshot(),destruction:destruction.snapshot()})); }catch(e){}
 }
 function loadGame(){
-  try{ const s=JSON.parse(localStorage.getItem('berlin1941_save')||'null'); if(!s) return false; if(!Number.isFinite(s.x)||!Number.isFinite(s.z))return false; player.inTram=null;player.pos.x=s.x; player.pos.z=s.z;player.pos.y=0; player.hp=Number.isFinite(s.hp)?Math.max(1,s.hp):100; player.kills=s.kills||0; player.weapon=['hands','knife','crowbar','pickaxe','pistol','rifle','rocket','gatling','sniper'].includes(s.weapon)?s.weapon:'rifle'; if(Number.isFinite(s.yaw))player.yaw=s.yaw;if(Number.isFinite(s.pitch))player.pitch=s.pitch;if(s.camMode==='third')player.camMode='third'; Object.assign(player.ammo,s.ammo||{}); Object.assign(player.mag,s.mag||{});player.score=Number(s.score)||0;questApi.restore?.(s.mission);atmosphere.restore(s.atmosphere);cityLife.restore(s.cityLife);shopSystem.restore(s.shops);metroSystem.restore(s.metro);weatherSelect.value=atmosphere.mode;msg('Checkpoint loaded'); return true; }catch(e){ return false; }
+  try{ const s=JSON.parse(localStorage.getItem('berlin1941_save')||'null'); if(!s) return false; if(!Number.isFinite(s.x)||!Number.isFinite(s.z))return false; player.inTram=null;player.pos.x=s.x; player.pos.z=s.z;player.pos.y=0; player.hp=Number.isFinite(s.hp)?Math.max(1,s.hp):100; player.kills=s.kills||0; player.weapon=['hands','knife','crowbar','pickaxe','pistol','rifle','rocket','gatling','sniper'].includes(s.weapon)?s.weapon:'rifle'; if(Number.isFinite(s.yaw))player.yaw=s.yaw;if(Number.isFinite(s.pitch))player.pitch=s.pitch;if(s.camMode==='third')player.camMode='third'; Object.assign(player.ammo,s.ammo||{}); Object.assign(player.mag,s.mag||{});player.score=Number(s.score)||0;questApi.restore?.(s.mission);atmosphere.restore(s.atmosphere);cityLife.restore(s.cityLife);shopSystem.restore(s.shops);metroSystem.restore(s.metro);railSystem.restore(s.rail);destruction.restore(s.destruction);weatherSelect.value=atmosphere.mode;msg('Checkpoint loaded'); return true; }catch(e){ return false; }
 }
 setInterval(()=>{ if(!menuOpen && gameStarted) saveGame(); }, 10000);
 addEventListener('pagehide',()=>{if(gameStarted)saveGame();});
@@ -2319,8 +2349,8 @@ addEventListener('keydown',e=>{ if(e.code==='F9'){ saveGame(); msg('Saved'); } i
 // initial menu state + checkpoint
 document.getElementById('qualitySel').value=QUALITY.mode;
 try{ if(!localStorage.getItem('berlin1941_save')) document.getElementById('btnRestart').style.display='none'; }catch(e){}
-if(!loadGame()) msg('Your GIANT TANK is next to you (press E). Weapons: 1-8. Find Schindler, save the Jews.', 5000);
-window.__dbg={scene,camera,player,npcs,tanks,vehicles,breaches,colliders,pickups,questApi,fpAnim,fpPose,shoot,melee,reload,showMenu,hideMenu,keys,action,renderer,saveGame,loadGame,hitNPC,addBuildingHole,box,updateBullets,bullets,aerial,fortifications,setScope,weaponStats,atmosphere,cityLife,updateNPCs,collisionGrid,staticWorld,perf,shopSystem,tramSystem,metroSystem,resolve};
+if(!loadGame()) msg('Your GIANT TANK is next to you (press E). Weapons: 1-9. Gold G on minimap: railway cannon. Find Schindler, save the Jews.', 5000);
+window.__dbg={scene,camera,player,npcs,tanks,vehicles,breaches,colliders,pickups,questApi,fpAnim,fpPose,shoot,melee,reload,showMenu,hideMenu,keys,action,renderer,saveGame,loadGame,hitNPC,addBuildingHole,box,updateBullets,bullets,aerial,fortifications,setScope,weaponStats,atmosphere,cityLife,updateNPCs,collisionGrid,staticWorld,perf,shopSystem,tramSystem,metroSystem,railSystem,destruction,resolve,visualFX,visualMaterials,quality:QUALITY};
 document.getElementById('bootStatus').textContent=''; document.getElementById('btnResume').disabled=false;
 if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
 shopSystem.tick();atmosphere.tick(0,false,!!shopSystem.inside()||metroSystem.active);if(metroSystem.active)metroSystem.tick(0);

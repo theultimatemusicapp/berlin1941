@@ -1,3 +1,4 @@
+import {createRoboBoss} from './robo-boss-v8.js?v=10';
 // Hitler boss, Himmler + henchmen, and the Schindler basement rescue side quest
 export function setupBossesAndQuests(A){
   const { THREE, scene, M, std, box, cyl, cone, shadow, npcs, player, msg, makeNPC, makeCar, hitNPC, spawnBlood } = A;
@@ -98,6 +99,7 @@ export function setupBossesAndQuests(A){
       sight.position.set(0,0.14,0.35); mg.add(sight);
       n.group.add(mg); n.gun=mg;
       n.group.scale.setScalar(1.06);
+      n.mecha=createRoboBoss(A,n); n.name='ROBO-HITLER';
     } else if(opts.himmler){
       // round glasses + black collar + MP40
       for(const sx of [-0.09,0.09]){
@@ -122,7 +124,7 @@ export function setupBossesAndQuests(A){
   }
 
   // Hitler at the Brandenburg Gate (final boss)
-  makeVillain('ADOLF HITLER', -755, -14, {boss:true,hitler:true,hp:2200,dmg:14,range:70,speed:1.35});
+  makeVillain('ADOLF HITLER', -710, 0, {boss:true,hitler:true,hp:2200,dmg:14,range:70,speed:1.35});
   // Himmler & henchmen spread along the route
   makeVillain('HEINRICH HIMMLER', -890, 12, {himmler:true,hp:320,dmg:9,range:40});
   makeVillain('HERMANN GÖRING', -700, 45, {goering:true,hp:300,dmg:9,range:38});
@@ -202,8 +204,8 @@ export function setupBossesAndQuests(A){
     const tr=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,Math.min(dist,45)),new THREE.MeshBasicMaterial({color:tracerColor}));
     tr.position.copy(from.clone().addScaledVector(dir,Math.min(dist,45)/2));
     tr.lookAt(from.clone().add(dir)); scene.add(tr);
-    A.bullets.push({mesh:tr,life:0.09});
-    if(Math.random()<(n.boss?0.62:0.42)){
+    A.gibs.push({mesh:tr,life:0.09,part:'flash'});
+    if(!(player.spawnProtect>0)&&Math.random()<(n.boss?0.62:0.42)){
       player.hp=Math.max(0,player.hp-dmg);
       msg('Hit by '+(n.boss?'MG42!':'gunfire!')+' HP '+Math.round(player.hp),700);
     }
@@ -225,7 +227,7 @@ export function setupBossesAndQuests(A){
     }
     // hostile named villains + guards fire
     for(const n of targets.concat(quest.guards)){
-      if(n.dead) continue;
+      if(n.dead||n.mecha) continue;
       const d=Math.hypot(player.pos.x-n.pos.x,player.pos.z-n.pos.z);
       if(d<n.fireRange && (player.wanted>0 || n.boss || n.guard)){
         n.angle=Math.atan2(player.pos.x-n.pos.x,player.pos.z-n.pos.z);
@@ -239,6 +241,7 @@ export function setupBossesAndQuests(A){
         }
       }
     }
+    hitler.mecha.tick(dt);
     // quest state machine
     const aliveGuards=quest.guards.filter(g=>!g.dead).length;
     const inCellar=Math.abs(player.pos.x-quest.cellarPos.x)<52 && Math.abs(player.pos.z-quest.cellarPos.z)<28;
@@ -313,10 +316,11 @@ export function setupBossesAndQuests(A){
   }
   function hudHTML(){
     let out='';
-    if(hitler && !hitler.dead && Math.hypot(player.pos.x+755,player.pos.z+14)<130){
+    if(hitler && !hitler.dead && Math.hypot(player.pos.x-hitler.pos.x,player.pos.z-hitler.pos.z)<130){
       const pct=Math.max(0,hitler.hp/hitler.maxHp*100);
-      out+=`<div style="position:fixed;left:50%;top:128px;transform:translateX(-50%);width:360px;color:#fff;text-shadow:0 1px 3px #000;z-index:10;text-align:center;font-size:13px">
-        <b>ADOLF HITLER — FINAL BOSS (MG42)</b>
+      out+=`<div style="position:fixed;left:50%;top:128px;transform:translateX(-50%);width:min(360px,90vw);color:#fff;text-shadow:0 1px 3px #000;z-index:10;text-align:center;font-size:13px">
+        <b>ROBO-HITLER — PHASE ${hitler.mecha.phase}/3</b>
+        <div style="color:#ffcc86;font-size:12px;margin:3px">${hitler.mecha.warning}</div>
         <div style="height:12px;background:#2a2a2a;border:1px solid #888;margin-top:3px"><div style="height:100%;width:${pct}%;background:#c02727"></div></div>
       </div>`;
     }
@@ -334,7 +338,7 @@ export function setupBossesAndQuests(A){
       `<br><br><b>SIDE QUEST</b><br>${qText}</div>`;
     if(Math.hypot(player.pos.x-quest.schindler.pos.x,player.pos.z-quest.schindler.pos.z)<6 && !player.inCar)
       out+=`<div style="position:fixed;left:50%;top:76px;transform:translateX(-50%);color:#ffe9a8;text-shadow:0 1px 3px #000;z-index:12;font-size:15px">Press E to speak with Oskar Schindler</div>`;
-    if(victory) out+=`<div style="position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);color:#ffe9a8;text-shadow:0 2px 8px #000;z-index:15;font-size:34px;font-weight:bold;text-align:center">BERLIN LIBERATED<br><span style="font-size:16px">Hitler defeated — press R to continue exploring</span></div>`;
+    if(victory && hitler.mecha.fall>=2.5) out+=`<div style="position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);color:#ffe9a8;text-shadow:0 2px 8px #000;z-index:15;font-size:34px;font-weight:bold;text-align:center">BERLIN LIBERATED<br><span style="font-size:16px">Hitler defeated — press R to continue exploring</span></div>`;
     return out;
   }
   function drawMinimap(mc,mapX,mapZ){
@@ -347,7 +351,7 @@ export function setupBossesAndQuests(A){
   }
   function snapshot(){
     const serialize=n=>({x:n.pos.x,z:n.pos.z,hp:n.hp,dead:!!n.dead,rescued:!!n.rescued,follow:!!n.follow,captured:!!n.captured,saved:!!n.saved});
-    return {stage:quest.stage,alarm:quest.alarm,timer:quest.timer,rescuedCount:quest.rescuedCount,victory,targets:targets.map(serialize),guards:quest.guards.map(serialize),civilians:quest.civilians.map(serialize)};
+    return {robo:{introduced:hitler.mecha.introduced},stage:quest.stage,alarm:quest.alarm,timer:quest.timer,rescuedCount:quest.rescuedCount,victory,targets:targets.map(serialize),guards:quest.guards.map(serialize),civilians:quest.civilians.map(serialize)};
   }
   function restore(s){
     if(!s||!Number.isInteger(s.stage)||s.stage<0||s.stage>4)return;
@@ -356,6 +360,7 @@ export function setupBossesAndQuests(A){
       if(!Array.isArray(state)||state.length!==list.length)continue;
       list.forEach((n,i)=>{const v=state[i];if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z))return;n.pos.x=v.x;n.pos.z=v.z;n.group.position.x=v.x;n.group.position.z=v.z;if(Number.isFinite(v.hp))n.hp=v.hp;for(const k of ['dead','rescued','follow','captured','saved'])n[k]=!!v[k];n.group.visible=!n.dead&&!n.captured;});
     }
+    hitler.mecha.restore(s.robo);
   }
-  return {update,interact,onNPCKilled,hudHTML,drawMinimap,targets,quest,snapshot,restore};
+  return {update,interact,onNPCKilled,hudHTML,drawMinimap,targets,quest,snapshot,restore,robo:hitler.mecha};
 }

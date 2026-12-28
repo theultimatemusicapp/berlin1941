@@ -24,7 +24,7 @@ export function buildFortifications(T,scene,colliders,spawnGuard){
    for(const y of [.46,.91,1.36,1.88]){for(let i=0;i<len;i+=.25){const j=Math.min(i+.25,len);vertices.push(i,y,0,j,y,0);if(Math.floor(i*4)%3===0){vertices.push(i-.07,y-.07,0,i+.07,y+.07,0,i-.07,y+.07,0,i+.07,y-.07,0);}}}
    for(let i=0;i<len/.52;i++){const start=i*.52;for(let k=0;k<12;k++){const a=k/12*Math.PI*2,b=(k+1)/12*Math.PI*2;vertices.push(start+Math.sin(a)*.22,1.65+Math.cos(a)*.34,Math.sin(a)*.29,start+Math.sin(b)*.22,1.65+Math.cos(b)*.34,Math.sin(b)*.29);}}
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x333b38})));
-   scene.add(g);colliders.push({min:new T.Vector3(x,0,z-.21),max:new T.Vector3(x+len,1.8,z+.21),tag:'wire'});fences.push(g);
+   scene.add(g);colliders.push({min:new T.Vector3(x,0,z-.21),max:new T.Vector3(x+len,1.8,z+.21),tag:'wire',mesh:g});fences.push(g);
  }
  // Roadside positions, selected only when unobstructed. No mission gate or street is closed.
  for(const [x,z] of [[330,39],[180,-42],[-90,39],[-335,-43],[-590,42]]){

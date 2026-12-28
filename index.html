@@ -54,7 +54,7 @@
 <canvas id="minimap" width="220" height="220"></canvas>
 <div id="menu"><div id="panel">
   <h1>BERLIN 1941</h1>
-  <p class="sub">OPEN CITY · REMASTER V7</p>
+  <p class="sub">OPEN CITY · REMASTER V10 · CINEMATIC</p>
   <p><b style="color:#ffb0a0">Historical fiction prototype.</b> An open-world anti-Nazi shooter set in a stylized 1941 Berlin. Fight the Nazi regime, free captives, and reach the Brandenburg Gate.</p>
   <p id="bootStatus" role="status">Loading Berlin…</p>
   <div class="menuBtns">
@@ -63,6 +63,7 @@
     <button id="btnRestart" class="btn">RESTART</button>
   </div>
   <div class="menuRow"><label for="musicVol">MUSIC VOLUME</label><input id="musicVol" type="range" min="0" max="100" value="35"><span id="volVal">35%</span></div>
+  <div class="menuRow"><label for="deviceMusic">YOUR MUSIC</label><input id="deviceMusic" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple style="max-width:58%;font-size:.72rem;color:#f4e8c9"><span id="deviceMusicStatus" style="font-size:.72rem">Optional</span></div>
   <div class="menuRow"><label for="sfxVol">SOUND EFFECTS</label><input id="sfxVol" type="range" min="0" max="100" value="70"></div>
   <div class="menuRow"><label for="voiceVol">DIALOGUE</label><input id="voiceVol" type="range" min="0" max="100" value="85"></div>
   <div class="menuRow"><label for="goreSel">DAMAGE EFFECTS</label><select id="goreSel"><option>Full</option><option>Reduced</option><option>Off</option></select></div>
@@ -78,6 +79,6 @@
 window.addEventListener('error',e=>{const b=document.getElementById('bootStatus');if(b && document.getElementById('btnResume').disabled) b.textContent='Could not start the game: '+(e.message||'resource unavailable')+'. Try a supported browser.';});
 window.addEventListener('unhandledrejection',e=>{if(document.getElementById('btnResume').disabled)document.getElementById('bootStatus').textContent='Could not start: '+String(e.reason);});
 </script>
-<script type="module" src="./game.js?v=7"></script>
+<script type="module" src="./game.js?v=10"></script>
 </body>
 </html>

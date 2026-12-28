@@ -4,10 +4,10 @@ export function createCharacterFactory(T, document) {
   const cache=new Map(), materials=new Map();
   const clothCanvas=document.createElement('canvas');clothCanvas.width=clothCanvas.height=96;
   const ctx=clothCanvas.getContext('2d');ctx.fillStyle='#bcb7af';ctx.fillRect(0,0,96,96);
-  for(let y=0;y<96;y++)for(let x=0;x<96;x++){const v=150+((x*17+y*43+x*y*7)%65);ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.fillRect(x,y,1,1);}
+  for(let y=0;y<96;y++)for(let x=0;x<96;x++){const v=164+((x*17+y*43+x*y*7)%42)+(x%3===0?15:0)-(y%3===0?12:0);ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.fillRect(x,y,1,1);}
   const fabric=new T.CanvasTexture(clothCanvas);fabric.colorSpace=T.SRGBColorSpace;fabric.wrapS=fabric.wrapT=T.RepeatWrapping;fabric.repeat.set(3,3);
   const bump=fabric.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
-  const mat=(color,kind='cloth')=>{const k=color+kind;if(!materials.has(k)){materials.set(k,new T.MeshStandardMaterial({color,roughness:kind==='metal'?.45:kind==='skin'?.72:.88,metalness:kind==='metal'?.5:0,...(kind==='cloth'?{map:fabric,bumpMap:bump,bumpScale:.015}:{})}));}return materials.get(k);};
+  const mat=(color,kind='cloth')=>{const k=color+kind;if(!materials.has(k)){materials.set(k,new T.MeshStandardMaterial({color,roughness:kind==='metal'?.45:kind==='skin'?.72:.88,metalness:kind==='metal'?.5:0,...(kind==='cloth'?{map:fabric,bumpMap:bump,bumpScale:.023}:{})}));}return materials.get(k);};
   // Elliptical ring topology with profile-defined depth, width, and forward offset.
   function loft(key,rings,segments=24,sculpt=null){
     if(cache.has(key))return cache.get(key);
@@ -33,10 +33,11 @@ export function createCharacterFactory(T, document) {
     return [0,.038*ga(0,.135,.027,.047)+.021*ga(0,.112,.032,.022)-.014*(ga(-.045,.166,.029,.021)+ga(.045,.166,.029,.021))+.012*(ga(-.064,.117,.035,.035)+ga(.064,.117,.035,.035))+.009*ga(0,.067,.052,.019)];
   });
   const neckGeo=loft('neck',[[0,.05,.049],[.08,.052,.046],[.13,.057,.045]],16);
-  const upperArm=loft('upper sleeve',[[-.315,.047,.048],[-.27,.063,.062],[-.14,.078,.073],[-.025,.086,.079],[.04,.057,.049],[.07,.001,.001]],16);
-  const lowerArm=loft('lower sleeve',[[-.26,.038,.041],[-.235,.044,.047],[-.11,.057,.052],[0,.061,.058],[.04,.035,.037]],16);
-  const thigh=loft('trousers thigh',[[-.45,.069,.069],[-.36,.083,.077],[-.17,.105,.09],[-.02,.115,.104],[.07,.08,.075]],18);
-  const shin=loft('trousers shin',[[-.42,.054,.056],[-.35,.064,.066],[-.16,.078,.075],[0,.074,.069],[.04,.055,.052]],18);
+  const folds=(y,a)=>[Math.sin(y*56+a*3)*.003,Math.sin(y*48-a*3)*.004];
+  const upperArm=loft('upper sleeve',[[-.315,.047,.048],[-.27,.063,.062],[-.14,.078,.073],[-.025,.086,.079],[.04,.057,.049],[.07,.001,.001]],24,folds);
+  const lowerArm=loft('lower sleeve',[[-.26,.038,.041],[-.235,.044,.047],[-.11,.057,.052],[0,.061,.058],[.04,.035,.037]],24,folds);
+  const thigh=loft('trousers thigh',[[-.45,.069,.069],[-.36,.083,.077],[-.17,.105,.09],[-.02,.115,.104],[.07,.08,.075]],24,folds);
+  const shin=loft('trousers shin',[[-.42,.054,.056],[-.35,.064,.066],[-.16,.078,.075],[0,.074,.069],[.04,.055,.052]],24,folds);
   const hand=loft('hand',[[-.125,.016,.014,.009],[-.106,.033,.016,.006],[-.063,.039,.021],[0,.025,.023],[.012,.02,.02]],16);
   const shoe=loft('leather shoe',[[0,.001,.001,.04],[.015,.068,.142,.047],[.051,.074,.143,.046],[.102,.061,.105,.014],[.145,.048,.055,-.005],[.16,.001,.001]],20);
   const skirtGeo=loft('tailored skirt',[[-.58,.235,.18],[-.56,.23,.177],[-.32,.20,.15],[-.07,.18,.124],[.02,.153,.105],[.04,.001,.001]],26);
@@ -76,6 +77,7 @@ export function createCharacterFactory(T, document) {
       const lapel=piece(spine,box('lapel',.065,.17,.018),civ?mat(0xc3bba7):mat(0x454f43),side*.075,.42,.102,true);lapel.rotation.z=side*.31;
       if(!civ){piece(spine,box('pocket',.12,.12,.027),uniform,side*.105,.3,.131,true);piece(spine,box('ammo pouch',.107,.12,.075),leather,side*.13,.015,.117,true);}
     }
+    for(const side of [-1,1]){piece(spine,box('coat welt seam',.015,.29,.016),uniform,side*.14,.21,.126,true);if(!civ)piece(spine,box('shoulder seam',.12,.024,.09),metal,side*.16,.465,.025,true);}
     for(let i=0;i<5;i++)piece(spine,ellipsoid('button',.012,.012,.007),metal,0,.07+i*.067,.137,true);
     if(female&&civ)piece(hip,skirtGeo,pants,0,-.01,0);
     const joints={hip,spine,head};
@@ -105,7 +107,7 @@ export function createCharacterFactory(T, document) {
   };
 }
 export function animateCharacter(n,dt,motion,dist){
- const r=n.rig;if(!r)return;const j=r.joints,p=r.phase+=dt*(3+motion*5),stride=Math.sin(p)*Math.min(1,motion);
+ const r=n.rig;if(!r)return;r.smoothMotion=(r.smoothMotion??motion)+(motion-(r.smoothMotion??motion))*(1-Math.exp(-dt*12));motion=r.smoothMotion;const j=r.joints,p=r.phase+=dt*(3+motion*5),stride=Math.sin(p)*Math.min(1,motion);
  r.root.visible=dist<435;
  const detail=dist<27;if(detail!==r.detail){r.detail=detail;r.root.traverse(o=>{if(o.userData.detail)o.visible=detail;});}
  if(dist>125)return;
